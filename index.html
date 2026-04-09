@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>バーチャル背景ジェネレーター</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 24px 32px;
+    text-align: center;
+  }
+  .header h1 { font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+  .header p  { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+
+  .app-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+  }
+
+  .panel {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    padding: 24px;
+  }
+
+  .section { margin-bottom: 24px; }
+  .section:last-child { margin-bottom: 0; }
+
+  .section-title {
+    font-size: 14px; font-weight: 700; color: #667eea;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .section-title::before {
+    content: ''; width: 4px; height: 16px;
+    background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 2px;
+  }
+
+  /* 背景グリッド */
+  .bg-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .bg-option {
+    aspect-ratio: 16/9; border-radius: 8px; cursor: pointer;
+    border: 3px solid transparent; transition: all 0.2s;
+    overflow: hidden; position: relative;
+  }
+  .bg-option:hover { transform: scale(1.03); }
+  .bg-option.selected { border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.3); }
+  .bg-option img { width: 100%; height: 100%; object-fit: cover; }
+  .bg-option .bg-label {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,0.55); color: white;
+    font-size: 10px; padding: 2px 4px; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .empty-msg {
+    grid-column: 1 / -1; text-align: center; color: #999;
+    font-size: 13px; padding: 20px 0;
+  }
+
+  /* ロゴグリッド */
+  .logo-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .logo-option {
+    aspect-ratio: 1; border-radius: 8px; cursor: pointer;
+    border: 3px solid transparent; transition: all 0.2s;
+    overflow: hidden; background: #f8f9fa;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-option:hover { transform: scale(1.05); }
+  .logo-option.selected { border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.3); }
+  .logo-option img { max-width: 80%; max-height: 80%; object-fit: contain; }
+  .logo-option.no-logo { font-size: 11px; color: #999; background: #f0f0f0; }
+
+  /* 入力 */
+  .input-group { margin-bottom: 12px; }
+  .input-group:last-child { margin-bottom: 0; }
+  .input-group label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; }
+  .input-group input {
+    width: 100%; padding: 10px 12px; border: 2px solid #e0e0e0;
+    border-radius: 8px; font-size: 14px; transition: border-color 0.2s; font-family: inherit;
+  }
+  .input-group input:focus { outline: none; border-color: #667eea; }
+
+  /* 位置グリッド */
+  .position-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 4px; width: 120px; margin-top: 8px;
+  }
+  .position-grid button {
+    width: 36px; height: 36px; border: 2px solid #e0e0e0; border-radius: 6px;
+    background: white; cursor: pointer; font-size: 10px; transition: all 0.15s;
+  }
+  .position-grid button:hover { background: #f0f0ff; }
+  .position-grid button.selected { background: #667eea; color: white; border-color: #667eea; }
+
+  /* カラー */
+  .color-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .color-row label { font-size: 12px; color: #555; min-width: 60px; }
+  .color-row input[type="color"] {
+    width: 36px; height: 36px; border: 2px solid #e0e0e0;
+    border-radius: 6px; cursor: pointer; padding: 2px;
+  }
+
+  /* プレビュー */
+  .preview-panel { display: flex; flex-direction: column; gap: 16px; }
+  .canvas-wrapper {
+    background: white; border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 16px; text-align: center;
+  }
+  .canvas-wrapper canvas {
+    max-width: 100%; height: auto; border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  }
+
+  .btn-row { display: flex; gap: 12px; }
+  .btn {
+    flex: 1; padding: 14px 24px; border: none; border-radius: 10px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: all 0.2s; font-family: inherit;
+  }
+  .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(102,126,234,0.4); }
+  .btn-secondary { background: #f0f2f5; color: #555; }
+  .btn-secondary:hover { background: #e4e6ea; }
+
+  .size-info { font-size: 12px; color: #999; text-align: center; }
+
+  @media (max-width: 860px) {
+    .app-container { grid-template-columns: 1fr; padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Virtual Background Generator</h1>
+  <p>統一デザインのバーチャル背景を簡単作成</p>
+</div>
+
+<div class="app-container">
+  <div class="panel">
+
+    <div class="section">
+      <div class="section-title">背景を選択</div>
+      <div class="bg-grid" id="bgGrid"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">ロゴ（任意）</div>
+      <div class="logo-grid" id="logoGrid"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">テキスト情報</div>
+      <div class="input-group">
+        <label>名前</label>
+        <input type="text" id="nameInput" placeholder="例: 山田 太郎">
+      </div>
+      <div class="input-group">
+        <label>役職</label>
+        <input type="text" id="titleInput" placeholder="例: エンジニアリングマネージャー">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">テキスト位置</div>
+      <div class="position-grid" id="positionGrid">
+        <button data-pos="top-left">左上</button>
+        <button data-pos="top-center">上</button>
+        <button data-pos="top-right">右上</button>
+        <button data-pos="middle-left">左</button>
+        <button data-pos="middle-center">中央</button>
+        <button data-pos="middle-right">右</button>
+        <button data-pos="bottom-left" class="selected">左下</button>
+        <button data-pos="bottom-center">下</button>
+        <button data-pos="bottom-right">右下</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">テキスト色</div>
+      <div class="color-row">
+        <label>名前</label>
+        <input type="color" id="nameColor" value="#ffffff">
+      </div>
+      <div class="color-row">
+        <label>役職</label>
+        <input type="color" id="titleColor" value="#cccccc">
+      </div>
+    </div>
+
+  </div>
+
+  <div class="preview-panel">
+    <div class="canvas-wrapper">
+      <canvas id="canvas" width="1920" height="1080"></canvas>
+    </div>
+    <div class="size-info">出力サイズ: 1920 x 1080 px（Zoom / Teams 推奨サイズ）</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="resetAll()">リセット</button>
+      <button class="btn btn-primary" onclick="downloadImage()">ダウンロード</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+  // ---- State ----
+  var state = {
+    selectedBgIndex: -1,
+    selectedLogoIndex: -1,
+    name: '',
+    title: '',
+    textPosition: 'bottom-left',
+    nameColor: '#ffffff',
+    titleColor: '#cccccc',
+    bgImage: null,
+    logoImage: null
+  };
+
+  // ---- 初期化 ----
+  document.addEventListener('DOMContentLoaded', function() {
+    renderBgGrid();
+    renderLogoGrid();
+    bindInputs();
+
+    // 最初の背景を自動選択
+    if (CONFIG.backgrounds.length > 0) {
+      selectBackground(0);
+    } else {
+      render();
+    }
+  });
+
+  // ---- 背景グリッド ----
+  function renderBgGrid() {
+    var grid = document.getElementById('bgGrid');
+    grid.innerHTML = '';
+
+    if (CONFIG.backgrounds.length === 0) {
+      grid.innerHTML = '<div class="empty-msg">config.js に背景を追加してください</div>';
+      return;
+    }
+
+    CONFIG.backgrounds.forEach(function(bg, i) {
+      var div = document.createElement('div');
+      div.className = 'bg-option' + (i === state.selectedBgIndex ? ' selected' : '');
+      div.onclick = function() { selectBackground(i); };
+      div.innerHTML = '<img src="' + escHtml(bg.url) + '" alt="' + escHtml(bg.name) + '">'
+        + '<div class="bg-label">' + escHtml(bg.name) + '</div>';
+      grid.appendChild(div);
+    });
+  }
+
+  // ---- ロゴグリッド ----
+  function renderLogoGrid() {
+    var grid = document.getElementById('logoGrid');
+    grid.innerHTML = '';
+
+    var noLogo = document.createElement('div');
+    noLogo.className = 'logo-option no-logo' + (state.selectedLogoIndex === -1 ? ' selected' : '');
+    noLogo.textContent = 'なし';
+    noLogo.onclick = function() { selectLogo(-1); };
+    grid.appendChild(noLogo);
+
+    CONFIG.logos.forEach(function(logo, i) {
+      var div = document.createElement('div');
+      div.className = 'logo-option' + (i === state.selectedLogoIndex ? ' selected' : '');
+      div.onclick = function() { selectLogo(i); };
+      div.innerHTML = '<img src="' + escHtml(logo.url) + '" alt="' + escHtml(logo.name) + '">';
+      grid.appendChild(div);
+    });
+  }
+
+  // ---- 選択 ----
+  function selectBackground(index) {
+    state.selectedBgIndex = index;
+    renderBgGrid();
+
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function() {
+      state.bgImage = img;
+      render();
+    };
+    img.src = CONFIG.backgrounds[index].url;
+  }
+
+  function selectLogo(index) {
+    state.selectedLogoIndex = index;
+    renderLogoGrid();
+
+    if (index === -1) {
+      state.logoImage = null;
+      render();
+      return;
+    }
+
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function() {
+      state.logoImage = img;
+      render();
+    };
+    img.src = CONFIG.logos[index].url;
+  }
+
+  // ---- 入力バインド ----
+  function bindInputs() {
+    document.getElementById('nameInput').addEventListener('input', function(e) {
+      state.name = e.target.value; render();
+    });
+    document.getElementById('titleInput').addEventListener('input', function(e) {
+      state.title = e.target.value; render();
+    });
+    document.getElementById('nameColor').addEventListener('input', function(e) {
+      state.nameColor = e.target.value; render();
+    });
+    document.getElementById('titleColor').addEventListener('input', function(e) {
+      state.titleColor = e.target.value; render();
+    });
+
+    document.querySelectorAll('#positionGrid button').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('#positionGrid button').forEach(function(b) {
+          b.classList.remove('selected');
+        });
+        btn.classList.add('selected');
+        state.textPosition = btn.dataset.pos;
+        render();
+      });
+    });
+  }
+
+  // ---- Canvas描画 ----
+  function render() {
+    var canvas = document.getElementById('canvas');
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 背景
+    if (state.bgImage) {
+      var iw = state.bgImage.width, ih = state.bgImage.height;
+      var scale = Math.max(W / iw, H / ih);
+      var dw = iw * scale, dh = ih * scale;
+      ctx.drawImage(state.bgImage, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } else {
+      var g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#1a1a2e');
+      g.addColorStop(0.5, '#16213e');
+      g.addColorStop(1, '#0f3460');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // ロゴ（右上）
+    if (state.logoImage) {
+      var maxH = 100;
+      var ls = maxH / state.logoImage.height;
+      var lw = state.logoImage.width * ls;
+      ctx.drawImage(state.logoImage, W - lw - 40, 40, lw, maxH);
+    }
+
+    // テキスト
+    if (state.name || state.title) drawText(ctx, W, H);
+  }
+
+  function drawText(ctx, W, H) {
+    var pad = 60, nameSize = 54, titleSize = 32, gap = 14;
+
+    var blockH = 0;
+    if (state.name) blockH += nameSize;
+    if (state.name && state.title) blockH += gap;
+    if (state.title) blockH += titleSize;
+
+    var parts = state.textPosition.split('-');
+    var vPos = parts[0], hPos = parts[1];
+    var x, y, align;
+
+    if (hPos === 'left')       { x = pad;     align = 'left'; }
+    else if (hPos === 'center') { x = W / 2;   align = 'center'; }
+    else                        { x = W - pad; align = 'right'; }
+
+    if (vPos === 'top')        y = pad + nameSize;
+    else if (vPos === 'middle') y = (H - blockH) / 2 + nameSize;
+    else                        y = H - pad - blockH + nameSize;
+
+    ctx.textAlign = align;
+
+    // 半透明背景
+    var bpx = 24, bpy = 16, tw = 0;
+    ctx.font = 'bold ' + nameSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
+    if (state.name) tw = Math.max(tw, ctx.measureText(state.name).width);
+    ctx.font = titleSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
+    if (state.title) tw = Math.max(tw, ctx.measureText(state.title).width);
+
+    var bw = tw + bpx * 2, bh = blockH + bpy * 2;
+    var by = y - nameSize - bpy;
+    var bx;
+    if (hPos === 'left')       bx = x - bpx;
+    else if (hPos === 'center') bx = x - bw / 2;
+    else                        bx = x - tw - bpx;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    roundRect(ctx, bx, by, bw, bh, 12);
+    ctx.fill();
+
+    // 名前
+    if (state.name) {
+      ctx.font = 'bold ' + nameSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
+      ctx.fillStyle = state.nameColor;
+      ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 6;
+      ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 2;
+      ctx.fillText(state.name, x, y);
+      ctx.shadowColor = 'transparent';
+    }
+
+    // 役職
+    if (state.title) {
+      var ty = y + (state.name ? gap + titleSize : 0);
+      ctx.font = titleSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
+      ctx.fillStyle = state.titleColor;
+      ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 4;
+      ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
+      ctx.fillText(state.title, x, ty);
+      ctx.shadowColor = 'transparent';
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // ---- ダウンロード ----
+  function downloadImage() {
+    var canvas = document.getElementById('canvas');
+    var name = 'virtual-bg';
+    if (state.name) name += '_' + state.name;
+    name += '.png';
+
+    var a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = name;
+    a.click();
+  }
+
+  // ---- リセット ----
+  function resetAll() {
+    document.getElementById('nameInput').value = '';
+    document.getElementById('titleInput').value = '';
+    document.getElementById('nameColor').value = '#ffffff';
+    document.getElementById('titleColor').value = '#cccccc';
+    state.name = ''; state.title = '';
+    state.nameColor = '#ffffff'; state.titleColor = '#cccccc';
+    state.selectedLogoIndex = -1; state.logoImage = null;
+    renderLogoGrid();
+    document.querySelectorAll('#positionGrid button').forEach(function(b) { b.classList.remove('selected'); });
+    document.querySelector('[data-pos="bottom-left"]').classList.add('selected');
+    state.textPosition = 'bottom-left';
+    render();
+  }
+
+  function escHtml(s) {
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+</script>
+</body>
+</html>
