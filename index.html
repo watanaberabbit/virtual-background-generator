@@ -100,26 +100,6 @@
   }
   .input-group input:focus { outline: none; border-color: #667eea; }
 
-  /* 位置グリッド */
-  .position-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    gap: 4px; width: 120px; margin-top: 8px;
-  }
-  .position-grid button {
-    width: 36px; height: 36px; border: 2px solid #e0e0e0; border-radius: 6px;
-    background: white; cursor: pointer; font-size: 10px; transition: all 0.15s;
-  }
-  .position-grid button:hover { background: #f0f0ff; }
-  .position-grid button.selected { background: #667eea; color: white; border-color: #667eea; }
-
-  /* カラー */
-  .color-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .color-row label { font-size: 12px; color: #555; min-width: 60px; }
-  .color-row input[type="color"] {
-    width: 36px; height: 36px; border: 2px solid #e0e0e0;
-    border-radius: 6px; cursor: pointer; padding: 2px;
-  }
-
   /* プレビュー */
   .preview-panel { display: flex; flex-direction: column; gap: 16px; }
   .canvas-wrapper {
@@ -176,35 +156,12 @@
         <input type="text" id="nameInput" placeholder="例: 山田 太郎">
       </div>
       <div class="input-group">
+        <label>部署</label>
+        <input type="text" id="deptInput" placeholder="例: エンジニアリング部">
+      </div>
+      <div class="input-group">
         <label>役職</label>
-        <input type="text" id="titleInput" placeholder="例: エンジニアリングマネージャー">
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">テキスト位置</div>
-      <div class="position-grid" id="positionGrid">
-        <button data-pos="top-left">左上</button>
-        <button data-pos="top-center">上</button>
-        <button data-pos="top-right">右上</button>
-        <button data-pos="middle-left">左</button>
-        <button data-pos="middle-center">中央</button>
-        <button data-pos="middle-right">右</button>
-        <button data-pos="bottom-left" class="selected">左下</button>
-        <button data-pos="bottom-center">下</button>
-        <button data-pos="bottom-right">右下</button>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">テキスト色</div>
-      <div class="color-row">
-        <label>名前</label>
-        <input type="color" id="nameColor" value="#ffffff">
-      </div>
-      <div class="color-row">
-        <label>役職</label>
-        <input type="color" id="titleColor" value="#cccccc">
+        <input type="text" id="titleInput" placeholder="例: マネージャー">
       </div>
     </div>
 
@@ -229,10 +186,8 @@
     selectedBgIndex: -1,
     selectedLogoIndex: -1,
     name: '',
+    dept: '',
     title: '',
-    textPosition: 'bottom-left',
-    nameColor: '#ffffff',
-    titleColor: '#cccccc',
     bgImage: null,
     logoImage: null
   };
@@ -329,25 +284,11 @@
     document.getElementById('nameInput').addEventListener('input', function(e) {
       state.name = e.target.value; render();
     });
+    document.getElementById('deptInput').addEventListener('input', function(e) {
+      state.dept = e.target.value; render();
+    });
     document.getElementById('titleInput').addEventListener('input', function(e) {
       state.title = e.target.value; render();
-    });
-    document.getElementById('nameColor').addEventListener('input', function(e) {
-      state.nameColor = e.target.value; render();
-    });
-    document.getElementById('titleColor').addEventListener('input', function(e) {
-      state.titleColor = e.target.value; render();
-    });
-
-    document.querySelectorAll('#positionGrid button').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        document.querySelectorAll('#positionGrid button').forEach(function(b) {
-          b.classList.remove('selected');
-        });
-        btn.classList.add('selected');
-        state.textPosition = btn.dataset.pos;
-        render();
-      });
     });
   }
 
@@ -383,67 +324,70 @@
     }
 
     // テキスト
-    if (state.name || state.title) drawText(ctx, W, H);
+    if (state.name || state.dept || state.title) drawText(ctx, W, H);
   }
 
   function drawText(ctx, W, H) {
-    var pad = 60, nameSize = 54, titleSize = 32, gap = 14;
+    // 統一レイアウト: 左下固定、色固定
+    var font = '"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
+    var pad = 60;
+    var nameSize = 54;
+    var subSize = 28;
+    var gap = 10;
 
+    // サブテキスト（部署 / 役職）を組み立て
+    var subParts = [];
+    if (state.dept) subParts.push(state.dept);
+    if (state.title) subParts.push(state.title);
+    var subText = subParts.join('  |  ');
+
+    // ブロック高さ計算
     var blockH = 0;
     if (state.name) blockH += nameSize;
-    if (state.name && state.title) blockH += gap;
-    if (state.title) blockH += titleSize;
+    if (state.name && subText) blockH += gap;
+    if (subText) blockH += subSize;
 
-    var parts = state.textPosition.split('-');
-    var vPos = parts[0], hPos = parts[1];
-    var x, y, align;
+    // 左下固定
+    var x = pad;
+    var y = H - pad - blockH + (state.name ? nameSize : subSize);
+    ctx.textAlign = 'left';
 
-    if (hPos === 'left')       { x = pad;     align = 'left'; }
-    else if (hPos === 'center') { x = W / 2;   align = 'center'; }
-    else                        { x = W - pad; align = 'right'; }
-
-    if (vPos === 'top')        y = pad + nameSize;
-    else if (vPos === 'middle') y = (H - blockH) / 2 + nameSize;
-    else                        y = H - pad - blockH + nameSize;
-
-    ctx.textAlign = align;
+    // テキスト幅計測
+    var tw = 0;
+    ctx.font = 'bold ' + nameSize + 'px ' + font;
+    if (state.name) tw = Math.max(tw, ctx.measureText(state.name).width);
+    ctx.font = subSize + 'px ' + font;
+    if (subText) tw = Math.max(tw, ctx.measureText(subText).width);
 
     // 半透明背景
-    var bpx = 24, bpy = 16, tw = 0;
-    ctx.font = 'bold ' + nameSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
-    if (state.name) tw = Math.max(tw, ctx.measureText(state.name).width);
-    ctx.font = titleSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
-    if (state.title) tw = Math.max(tw, ctx.measureText(state.title).width);
-
-    var bw = tw + bpx * 2, bh = blockH + bpy * 2;
-    var by = y - nameSize - bpy;
-    var bx;
-    if (hPos === 'left')       bx = x - bpx;
-    else if (hPos === 'center') bx = x - bw / 2;
-    else                        bx = x - tw - bpx;
+    var bpx = 24, bpy = 16;
+    var bx = x - bpx;
+    var by = y - (state.name ? nameSize : subSize) - bpy;
+    var bw = tw + bpx * 2;
+    var bh = blockH + bpy * 2;
 
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     roundRect(ctx, bx, by, bw, bh, 12);
     ctx.fill();
 
-    // 名前
+    // 名前（白・太字）
     if (state.name) {
-      ctx.font = 'bold ' + nameSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
-      ctx.fillStyle = state.nameColor;
+      ctx.font = 'bold ' + nameSize + 'px ' + font;
+      ctx.fillStyle = '#ffffff';
       ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 6;
       ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 2;
       ctx.fillText(state.name, x, y);
       ctx.shadowColor = 'transparent';
     }
 
-    // 役職
-    if (state.title) {
-      var ty = y + (state.name ? gap + titleSize : 0);
-      ctx.font = titleSize + 'px "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif';
-      ctx.fillStyle = state.titleColor;
+    // 部署 / 役職（薄めの白）
+    if (subText) {
+      var sy = y + (state.name ? gap + subSize : 0);
+      ctx.font = subSize + 'px ' + font;
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
       ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 4;
       ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
-      ctx.fillText(state.title, x, ty);
+      ctx.fillText(subText, x, sy);
       ctx.shadowColor = 'transparent';
     }
   }
@@ -478,16 +422,11 @@
   // ---- リセット ----
   function resetAll() {
     document.getElementById('nameInput').value = '';
+    document.getElementById('deptInput').value = '';
     document.getElementById('titleInput').value = '';
-    document.getElementById('nameColor').value = '#ffffff';
-    document.getElementById('titleColor').value = '#cccccc';
-    state.name = ''; state.title = '';
-    state.nameColor = '#ffffff'; state.titleColor = '#cccccc';
+    state.name = ''; state.dept = ''; state.title = '';
     state.selectedLogoIndex = -1; state.logoImage = null;
     renderLogoGrid();
-    document.querySelectorAll('#positionGrid button').forEach(function(b) { b.classList.remove('selected'); });
-    document.querySelector('[data-pos="bottom-left"]').classList.add('selected');
-    state.textPosition = 'bottom-left';
     render();
   }
 
